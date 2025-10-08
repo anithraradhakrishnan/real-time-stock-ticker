@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Dow Industrials — Mock Chart</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    html,body { height:100%; margin:0; background:#07102a; font-family: "Helvetica Neue", Arial, sans-serif; }
+    .container {
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      height:100%;
+      padding:20px;
+      box-sizing:border-box;
+    }
+    .card {
+      width:1000px;
+      max-width:98vw;
+      height:640px;
+      border-radius:10px;
+      overflow:hidden;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+      background: linear-gradient(180deg,#062042 0%, #031523 100%);
+      position:relative;
+      padding:24px 26px;
+      color:white;
+    }
+
+    /* Title area */
+    .header {
+      display:flex;
+      align-items:flex-start;
+      gap:18px;
+      color:white;
+    }
+    .title-block {
+      line-height:1;
+    }
+    .title-block h1 {
+      margin:0;
+      font-size:34px;
+      letter-spacing:1px;
+      color:#e6f0ff;
+      font-weight:800;
+    }
+    .title-block .meta {
+      margin-top:8px;
+      font-weight:700;
+      font-size:22px;
+      color:#d9fdd6;
+    }
+    .title-change {
+      margin-left:10px;
+      display:flex;
+      flex-direction:column;
+      align-items:flex-start;
+      margin-top:4px;
+    }
+    .pct {
+      color:#18c13b; /* green */
+      font-weight:800;
+      font-size:22px;
+    }
+    .button{
+      text-align: right;
+      font-size: 30px;
+      color: #18c13b;
+    }
+
+    /* Canvas area */
+    .chart-area {
+      position:relative;
+      margin-top:18px;
+      height:520px;
+      border-radius:8px;
+      background: linear-gradient(180deg, rgba(0,0,0,0.05), rgba(0,0,0,0.18));
+      padding:10px;
+    }
+
+    canvas {
+      width:100%;
+      height:100%;
+      display:block;
+      border-radius:6px;
+      background: linear-gradient(180deg, rgba(2,23,45,0.95), rgba(3,19,32,0.96));
+    }
+
+    /* Right-side price box */
+    .price-box {
+      position:absolute;
+      right:40px;
+      top:230px;
+      background:linear-gradient(180deg,#2c6da2,#1b4666);
+      padding:12px 16px;
+      border-radius:6px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+      font-weight:800;
+      font-size:32px;
+      color:white;
+      transform:translateY(-12px);
+    }
+
+    .two-day {
+      position:absolute;
+      right:28px;
+      top:20px;
+      font-weight:700;
+      color:#cfe6ff;
+      font-size:18px;
+      opacity:0.95;
+    }
+
+    /* small axis labels */
+    .footnotes {
+      position:absolute;
+      left:36px;
+      bottom:16px;
+      color:#c9d9ef;
+      font-weight:700;
+      font-size:14px;
+      opacity:0.95;
+    }
+
+    @media (max-width:720px){
+      .card { height:520px; }
+      .price-box { right:12px; font-size:24px; top:180px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card" role="img" aria-label="Dow Industrials mock chart">
+      <div class="header">
+        <div class="title-block">
+          <h1>DOW INDUSTRIALS</h1>
+          <div class="meta">33,141.38 <span class="pct">+204.97&nbsp;&nbsp;[+0.62%]</span></div>
+        </div>
+        <div style="flex:1"></div>
+        <div class="two-day">2-DAY</div>
+      </div>
+
+      <div class="chart-area" id="chartArea">
+        <canvas id="chartCanvas" width="1200" height="480"></canvas>
+        <div class="price-box" id="priceBox">33,141.38</div>
+        <div class="footnotes">9A &nbsp;&nbsp;&nbsp;&nbsp; 11A &nbsp;&nbsp;&nbsp;&nbsp; 1P &nbsp;&nbsp;&nbsp;&nbsp; 3P</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Setup canvas & sizes
+    const canvas = document.getElementById('chartCanvas');
+    const ctx = canvas.getContext('2d', { alpha: true });
+
+    // account for high-dpi
+    function resizeCanvasToDisplaySize(canvas) {
+      const ratio = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth;
+       const h = canvas.clientHeight;
+      if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) {
+        canvas.width = Math.floor(w * ratio);
+        canvas.height = Math.floor(h * ratio);
+      }
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+
+    // generate sample two-day data with a midday spike/drop
+    function generateData(points = 240) {
+      const data = [];
+      // base value near 33141
+      let base = 33150;
+      // create two-day waveform: day1 then day2
+      for (let i=0; i<points; i++) {
+        const t = i / (points - 1); // 0..1
+        // make gentle sine to simulate market movement, plus noise
+        const dayFactor = Math.sin(t * Math.PI * 2.2) * 60;
+        const ramp = Math.sin(t * Math.PI) * 25;
+        const noise = (Math.random() - 0.5) * 18;
+        // add an occasional sharp dip then recovery at the middle (simulating market event)
+        let spike = 0;
+        const mid = 0.5;
+        const dist = Math.abs(t - mid);
+        if (dist < 0.02) {
+          spike = -200 * (1 - (dist / 0.02)); // sharp drop at center
+        } else if (dist < 0.06 && t > mid) {
+          // quick recovery overshoot
+          spike = 140 * (1 - ((dist - 0.02) / 0.04));
+        }
+        const value = base + dayFactor + ramp + noise + spike;
+        data.push({x: i, y: value});
+      }
+      return data;
+    }
+
+    // draw chart
+    function draw() {
+      resizeCanvasToDisplaySize(canvas);
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      ctx.clearRect(0,0,w,h);
+
+      // left margin for y-axis labels and right margin for price box
+      const margin = {left:72, right:140, top:30, bottom:38};
+      const chartW = w - margin.left - margin.right;
+      const chartH = h - margin.top - margin.bottom;
+
+      // draw background grid subtle
+      const bgGradient = ctx.createLinearGradient(0,0,0,h);
+      bgGradient.addColorStop(0, 'rgba(3,19,32,0.0)');
+      bgGradient.addColorStop(1, 'rgba(0,0,0,0.0)');
+      ctx.fillStyle = bgGradient;
+      ctx.fillRect(margin.left, margin.top, chartW, chartH);
+
+      // generate / get data
+      const data = generateData(260);
+      const ys = data.map(d=>d.y);
+      const minY = Math.floor(Math.min(...ys) / 50) * 50;
+      const maxY = Math.ceil(Math.max(...ys) / 50) * 50;
+
+      // scale helpers
+      const xFor = i => margin.left + (i / (data.length - 1)) * chartW;
+      const yFor = v => margin.top + chartH - ((v - minY) / (maxY - minY)) * chartH;
+
+      // draw faint horizontal bands / left axis ticks
+      ctx.lineWidth = 1;
+      ctx.font = '14px "Helvetica Neue", Arial, sans-serif';
+      ctx.fillStyle = '#b9d5f6';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+
+      const ticks = 5;
+      for (let i=0;i<=ticks;i++){
+        const yy = margin.top + (i / ticks) * chartH;
+        ctx.beginPath();
+        ctx.moveTo(margin.left, yy);
+        ctx.lineTo(margin.left + chartW, yy);
+        ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+        ctx.stroke();
+         const val = Math.round(maxY - (i / ticks) * (maxY - minY));
+        ctx.fillStyle = '#cfe6ff';
+        ctx.fillText(val.toLocaleString(), margin.left - 12, yy);
+      }
+
+      // vertical mid-day divider
+      const midX = margin.left + chartW * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(midX, margin.top);
+      ctx.lineTo(midX, margin.top + chartH);
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6,8]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // draw x-axis labels below
+      const xLabels = [
+        {pos:0, text:'9A'},
+        {pos:0.17, text:'11A'},
+        {pos:0.33, text:'10/23/23'},
+        {pos:0.49, text:'3P'},
+        {pos:0.66, text:'11A'},
+        {pos:0.83, text:'1P'},
+        {pos:1.0, text:'3P'}
+      ];
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#cfe6ff';
+      ctx.font = 'bold 13px "Helvetica Neue", Arial, sans-serif';
+      xLabels.forEach(lbl => {
+        const px = margin.left + lbl.pos * chartW;
+        ctx.fillText(lbl.text, px, margin.top + chartH + 8);
+      });
+
+      // draw area fill under line (create path)
+      ctx.beginPath();
+      ctx.moveTo(xFor(0), yFor(data[0].y));
+      for (let i=1;i<data.length;i++){
+        ctx.lineTo(xFor(i), yFor(data[i].y));
+      }
+      // line goes down to bottom then back to start to create closed polygon
+      ctx.lineTo(xFor(data.length-1), margin.top + chartH);
+      ctx.lineTo(xFor(0), margin.top + chartH);
+      ctx.closePath();
+
+      // fill gradient
+      const fillGrad = ctx.createLinearGradient(0, margin.top, 0, margin.top + chartH);
+      fillGrad.addColorStop(0, 'rgba(32,190,64,0.28)');
+      fillGrad.addColorStop(0.6, 'rgba(32,190,64,0.10)');
+      fillGrad.addColorStop(1, 'rgba(8,25,30,0.02)');
+      ctx.fillStyle = fillGrad;
+      ctx.fill();
+
+      // stroke the line with glow
+      ctx.beginPath();
+      ctx.moveTo(xFor(0), yFor(data[0].y));
+      for (let i=1;i<data.length;i++){
+        ctx.lineTo(xFor(i), yFor(data[i].y));
+      }
+      // glow shadow
+      ctx.lineWidth = 3.6;
+      ctx.strokeStyle = '#39ff6a';
+      ctx.shadowColor = 'rgba(57,255,106,0.75)';
+      ctx.shadowBlur = 16;
+      ctx.stroke();
+
+      // bright inner line (sharp)
+      ctx.beginPath();
+      ctx.moveTo(xFor(0), yFor(data[0].y));
+      for (let i=1;i<data.length;i++){
+        ctx.lineTo(xFor(i), yFor(data[i].y));
+      }
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = '#a6ff9b';
+      ctx.shadowBlur = 0;
+      ctx.stroke();
+
+      // draw small vertical "mountain" shading effect behind curve (subtle)
+      // We'll draw thin vertical bars with low opacity to emulate the darker valley shadows
+      for (let i=2;i<data.length-2;i+=6){
+        const x = xFor(i);
+        const y = yFor(data[i].y);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, margin.top + chartH);
+        ctx.strokeStyle = 'rgba(5,40,55,0.06)';
+        ctx.lineWidth = 12;
+        ctx.stroke();
+      }
+ const last = data[data.length - 1];
+      const lastX = xFor(last.x);
+      const lastY = yFor(last.y);
+
+      // small circle
+      ctx.beginPath();
+      ctx.arc(lastX, lastY, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#e6fef0';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#0e5a30';
+      ctx.stroke();
+
+      // draw a thin pointer line from circle to price box
+      const priceBox = document.getElementById('priceBox');
+      // compute where price box is positioned relative to canvas
+      const rectCanvas = canvas.getBoundingClientRect();
+      const rectBox = priceBox.getBoundingClientRect();
+      // draw pointer triangle on the right edge near the box
+      const boxLeft = rectBox.left - rectCanvas.left;
+      const boxTop = rectBox.top - rectCanvas.top + (rectBox.height / 2);
+      const pointerX = boxLeft - 8;
+      const pointerY = boxTop;
+
+      ctx.beginPath();
+      ctx.moveTo(lastX, lastY);
+      ctx.lineTo(pointerX - 6, pointerY - 12);
+      ctx.lineTo(pointerX - 6, pointerY + 12);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(6,64,98,0.85)';
+      ctx.fill();
+
+      // price label text drawn inside the price box is HTML; update to actual last value
+      priceBox.textContent = last.y.toFixed(2).toLocaleString ? Number(last.y.toFixed(2)).toLocaleString() : last.y.toFixed(2);
+
+      // small vertical axis markers on left
+      ctx.fillStyle = '#cfe6ff';
+      ctx.font = '11px Arial';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+
+      // label on top-right corner (chart name / subtle)
+      ctx.font = '700 14px Arial';
+      ctx.fillStyle = '#cfe6ff';
+      ctx.fillText('2-DAY', margin.left + chartW - 60, margin.top + 6);
+
+    }
+
+    // initial draw
+    draw();
+
+    // redraw on resize
+    window.addEventListener('resize', draw);
+  </script>
+  <button typee="submit" style="text-align: right; font-size: 30px;color: #18c13b;"><a href="stock tracker.html">view next</a></button>
+        </form>
+</body>
+</html>

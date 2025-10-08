@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+<style>
+    body {
+  background: #0a1a2f;
+  color: #fff;
+  font-family: "Poppins", sans-serif;
+  text-align: center;
+}
+
+.header {
+  background: #122c44;
+  padding: 20px;
+  color: #8ff;
+  font-size: 18px;
+}
+
+table {
+  width: 90%;
+  margin: 20px auto;
+  border-collapse: collapse;
+}
+
+th, td {
+  padding: 12px;
+  border-bottom: 1px solid #334;
+}
+
+tr:nth-child(even) {
+  background: #0f223a;
+}
+
+.up {
+  color: #0f0;
+}
+
+.down {
+  color: #f00;
+}
+</style>
+<body>
+  <div class="header">
+    <h1>NASDAQ COMPOSITE <span id="nasdaq">14,806.81</span> <span class="up">▲ +1.21%</span></h1>
+  </div>
+
+  <table id="stockTable">
+    <thead>
+      <tr>
+        <th>STOCK</th>
+        <th>PRICE</th>
+        <th>% CHANGE</th>
+        <th>VOLUME</th>
+      </tr>
+      <tr>
+        <th>AUR</th>
+        <th style="color: #0f0;">5.79</th>
+        <th style="color: #0f0;">22.15%</th>
+        <th>9630</th>
+      </tr>
+      <tr>
+        <th>BILL</th>
+        <th style="color: #0f0;">6.79</th>
+        <th style="color: #0f0;">29.15%</th>
+        <th>8930</th>
+      </tr>
+      <tr>
+        <th>Appl</th>
+        <th style="color: #f00;">4.79</th>
+        <th style="color: #f00;">-20.15%</th>
+        <th>5630</th>
+      </tr>
+      <tr>
+        <th>Farn</th>
+        <th style="color: #f00;">9.79</th>
+        <th style="color: #f00;">-23.67%</th>
+        <th>3630</th>
+      </tr>
+        <tr>
+        <th>ALiA</th>
+        <th style="color: #0f0;">3.79</th>
+        <th style="color: #0f0;">56.90%</th>
+        <th>9000</th>
+
+      </tr>
+      <tr>
+        <th>AURON</th>
+        <th style="color: #0f0;">5.79</th>
+        <th style="color: #0f0;">22.5%</th>
+        <th>9630</th>
+      </tr>
+      <tr>
+        <th>BELLA</th>
+        <th style="color: #0f0;">6.79</th>
+        <th style="color: #0f0;">20.15%</th>
+        <th>5630</th>
+      </tr>
+      <tr>
+        <th>Farn</th>
+        <th style="color: #f00;">9.79</th>
+        <th style="color: #f00;">-23.67%</th>
+        <th>3630</th>
+      </tr>
+        <tr>
+        <th>ALiA</th>
+        <th style="color: #0f0;">3.79</th>
+        <th style="color: #0f0;">56.90%</th>
+        <th>9000</th>
+
+      </tr>
+      <tr>
+        <th>AURON</th>
+        <th style="color: #0f0;">5.79</th>
+        <th style="color: #0f0;">22.5%</th>
+        <th>9630</th>
+      </tr>
+      <tr>
+        <th>FERNANDO</th>
+        <th style="color: #0f0;">9.79</th>
+        <th style="color: #0f0;">56.67%</th>
+        <th>3630</th>
+      </tr>
+        <tr>
+        <th>ARIAA</th>
+        <th style="color: #f00;">3.79</th>
+        <th style="color: #f00;">-32.90%</th>
+        <th>8900</th>
+
+      </tr>
+      <tr>
+        <th>NIRA</th>
+        <th style="color: #0f0;">2.79</th>
+        <th style="color: #0f0;">34.5%</th>
+        <th>4530</th>
+      </tr>
+      <var><var></var></var>
+    </thead>
+    <tbody></tbody>
+  </table>
+ <script>
+    const socket = io();
+
+socket.on("stocks", (stocks) => {
+  const tbody = document.querySelector("#stockTable tbody");
+  tbody.innerHTML = "";
+  stocks.forEach(stock => {
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td>${stock.name}</td>
+      <td>${stock.price}</td>
+      <td class="${stock.change.startsWith('+') ? 'up' : 'down'}">${stock.change}</td>
+      <td>${stock.volume}</td>
+    `;
+    tbody.appendChild(row);
+  });
+});
+ </script>
+  <script src="script.js"></script>
+</body>
+</html>
